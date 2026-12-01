@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated trader profile storing tier access, daily analysis quota tracking, and alert preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "displayName": { "type": "string", "description": "Trader display name." },
+        "email": { "type": "string", "description": "Google account email." },
+        "tier": { "type": "string", "enum": ["FREE", "VIP"], "description": "Subscription access tier." },
+        "dailyAnalysisCount": { "type": "integer", "description": "AI analyses performed on lastAnalysisDate." },
+        "lastAnalysisDate": { "type": "string", "description": "UTC date string YYYY-MM-DD of last AI analysis." },
+        "trialActivated": { "type": "boolean", "description": "Whether the one-time VIP trial has been activated." },
+        "redeemedPromoCode": { "type": "string", "description": "Optional promo code redeemed for VIP access." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether entry alert notifications are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "tier", "dailyAnalysisCount", "lastAnalysisDate", "trialActivated", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Saved AI or manual trade setup with outcome tracking and performance metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "pair": { "type": "string", "description": "Instrument symbol such as XAUUSD or EURUSD." },
+        "timeframe": { "type": "string", "description": "Chart timeframe such as M15 or H1." },
+        "bias": { "type": "string", "enum": ["BULLISH", "BEARISH", "CONSOLIDATION"] },
+        "confidence": { "type": "integer", "description": "AI confidence percentage 0..100." },
+        "entryZone": { "type": "string" },
+        "stopLoss": { "type": "string" },
+        "tp1": { "type": "string" },
+        "tp2": { "type": "string" },
+        "riskReward": { "type": "string" },
+        "slPips": { "type": "number" },
+        "reasoning": { "type": "array", "description": "Technical confluence bullets (max 12)." },
+        "invalidation": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "WIN", "LOSS", "BREAKEVEN"] },
+        "session": { "type": "string", "enum": ["ASIAN", "LONDON", "NEW_YORK", "OVERLAP"] },
+        "rMultipleResult": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pair", "timeframe", "bias", "confidence", "entryZone", "stopLoss", "tp1", "tp2", "riskReward", "slPips", "reasoning", "invalidation", "status", "session", "rMultipleResult", "notes", "createdAt", "updatedAt"]
+    },
+    "EntryAlert": {
+      "title": "EntryAlert",
+      "description": "Shared real-time trade entry setup alert broadcast to all app users.",
+      "type": "object",
+      "properties": {
+        "audience": { "type": "string", "enum": ["ALL_USERS"], "description": "Broadcast audience selector." },
+        "createdByUid": { "type": "string", "description": "UID of the user or admin who generated/broadcast the entry." },
+        "createdByName": { "type": "string" },
+        "pair": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "bias": { "type": "string", "enum": ["BULLISH", "BEARISH"] },
+        "confidence": { "type": "integer" },
+        "entryZone": { "type": "string" },
+        "stopLoss": { "type": "string" },
+        "tp1": { "type": "string" },
+        "tp2": { "type": "string" },
+        "riskReward": { "type": "string" },
+        "summary": { "type": "string" },
+        "source": { "type": "string", "enum": ["AI_VISION", "LIVE_SCANNER", "ADMIN_BROADCAST"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["audience", "createdByUid", "createdByName", "pair", "timeframe", "bias", "confidence", "entryZone", "stopLoss", "tp1", "tp2", "riskReward", "summary", "source", "createdAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Admin-managed VIP voucher code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "active": { "type": "boolean" },
+        "description": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "active", "description", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and subscription tier state."
+    },
+    "/users/{userId}/journal_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "User-scoped AI Trade Journal entries."
+    },
+    "/entry_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/EntryAlert" },
+      "description": "Real-time trade entry broadcasts delivered to all app users."
+    },
+    "/promo_codes/{codeId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Admin-managed VIP promo codes."
+    }
+  }
+}

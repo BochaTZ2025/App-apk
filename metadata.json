@@ -1,0 +1,6 @@
+{
+  "name": "FX Vision AI",
+  "description": "Institutional-grade AI forex chart vision analyzer, live market chart, multi-timeframe confluence scanner, economic news guard, risk calculator, and shared entry alert feed.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

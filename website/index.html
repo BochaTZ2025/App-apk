@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0B0E14" />
+  <title>FX Vision AI — Institutional Forex Analysis</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP APP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <div class="brand-title">FX Vision AI</div>
+          <div class="brand-sub">INSTITUTIONAL SMC &amp; NEWS GUARD</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <button class="top-nav-btn active" data-tab="analyze">Analyze</button>
+          <button class="top-nav-btn" data-tab="scanner">Scanner</button>
+          <button class="top-nav-btn" data-tab="news">News</button>
+          <button class="top-nav-btn" data-tab="calc">Risk Calc</button>
+          <button class="top-nav-btn" data-tab="journal">Journal</button>
+        </nav>
+        <button class="btn btn-ghost btn-sm" id="toggle-settings-btn" type="button">API Keys</button>
+      </div>
+    </header>
+
+    <!-- BROWSER API KEYS PANEL (LOCALSTORAGE ONLY) -->
+    <section id="settings-card" class="card hidden" aria-label="API Settings">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Live API Keys (Browser Local Storage)</h2>
+          <p class="muted">Keys stay only in your browser's localStorage and are never embedded in source files.</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="finnhub-key">Finnhub API Key (Real Forex News &amp; Calendar)</label>
+          <input id="finnhub-key" type="password" autocomplete="off" placeholder="Enter your Finnhub key" />
+        </div>
+        <div>
+          <label for="gemini-key">Gemini API Key (AI Chart Vision)</label>
+          <input id="gemini-key" type="password" autocomplete="off" placeholder="Enter your Gemini API key" />
+        </div>
+      </div>
+      <div class="row-end" style="margin-top: 12px;">
+        <button class="btn btn-ghost btn-sm" id="clear-keys-btn" type="button">Clear Keys</button>
+        <button class="btn btn-green btn-sm" id="save-keys-btn" type="button">Save Keys</button>
+      </div>
+    </section>
+
+    <!-- LIVE VOLATILITY LOCKOUT BANNER -->
+    <div id="volatility-banner" class="banner banner-red hidden" role="alert"></div>
+
+    <!-- TAB 1: ANALYZE -->
+    <main>
+      <section id="tab-analyze" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Live Interactive Market Chart</h2>
+            <span class="pill pill-cyan" id="active-pair-pill">XAUUSD • M15</span>
+          </div>
+          <div class="chip-scroll" id="pair-chips"></div>
+          <div class="chip-scroll" id="tf-chips"></div>
+          <div class="tv-wrap" id="tv_chart_container"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">AI Chart Vision Analyzer</h2>
+              <p class="muted">Drag &amp; drop, upload, or press Ctrl+V to paste a TradingView / MT4 / MT5 screenshot.</p>
+            </div>
+            <span class="pill pill-gold">SMC / Price Action</span>
+          </div>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload chart screenshot">
+            <div id="dropzone-label" class="muted">Tap to upload chart screenshot, drag &amp; drop, or Ctrl+V</div>
+            <img id="chart-preview" class="hidden" alt="Uploaded chart screenshot preview" />
+            <input id="chart-file" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div class="row" style="margin-top: 10px;">
+            <button class="btn btn-green full-flex" id="analyze-btn" type="button">Analyze Chart Setup</button>
+          </div>
+          <div id="ai-status" class="muted" style="margin-top: 8px;"></div>
+          <div id="ai-result" class="hidden" style="margin-top: 12px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SCANNER -->
+      <section id="tab-scanner" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Live Session &amp; Killzone Clocks (UTC)</h2>
+            <span class="pill pill-cyan" id="utc-clock-pill">--:-- UTC</span>
+          </div>
+          <div class="grid-3" id="session-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Active Signal Monitor &amp; Management</h2>
+              <p class="muted">Track Scalp / Day / Swing signals, move SL to Breakeven, or record exact TP/SL hit times.</p>
+            </div>
+            <button class="btn btn-gold btn-sm" id="open-log-signal-btn" type="button">+ Log Signal</button>
+          </div>
+
+          <div id="log-signal-form" class="stat-box hidden" style="margin-bottom: 12px;">
+            <div class="grid-2">
+              <div>
+                <label for="sig-pair">Pair</label>
+                <select id="sig-pair">
+                  <option>XAUUSD</option>
+                  <option>EURUSD</option>
+                  <option>GBPUSD</option>
+                  <option>USDJPY</option>
+                  <option>GBPJPY</option>
+                  <option>US30</option>
+                  <option>NAS100</option>
+                </select>
+              </div>
+              <div>
+                <label for="sig-tf">Timeframe</label>
+                <select id="sig-tf">
+                  <option value="M5">M5 (Scalp)</option>
+                  <option value="M15" selected>M15 (Scalp)</option>
+                  <option value="H1">H1 (Day Trade)</option>
+                  <option value="H4">H4 (Swing)</option>
+                  <option value="D1">D1 (Swing)</option>
+                </select>
+              </div>
+              <div>
+                <label for="sig-bias">Bias</label>
+                <select id="sig-bias">
+                  <option value="BULLISH">BULLISH</option>
+                  <option value="BEARISH">BEARISH</option>
+                </select>
+              </div>
+              <div>
+                <label for="sig-entry">Entry Zone</label>
+                <input id="sig-entry" type="text" placeholder="e.g. 2650.00" />
+              </div>
+              <div>
+                <label for="sig-sl">Stop Loss</label>
+                <input id="sig-sl" type="text" placeholder="e.g. 2645.00" />
+              </div>
+              <div>
+                <label for="sig-tp1">TP1 Target</label>
+                <input id="sig-tp1" type="text" placeholder="e.g. 2660.00" />
+              </div>
+              <div>
+                <label for="sig-tp2">TP2 Target</label>
+                <input id="sig-tp2" type="text" placeholder="e.g. 2670.00" />
+              </div>
+              <div>
+                <label for="sig-sl-pips">SL Distance (Pips)</label>
+                <input id="sig-sl-pips" type="number" value="25" />
+              </div>
+            </div>
+            <div class="row-end" style="margin-top: 10px;">
+              <button class="btn btn-ghost btn-sm" id="cancel-log-signal-btn" type="button">Cancel</button>
+              <button class="btn btn-green btn-sm" id="save-log-signal-btn" type="button">Save Active Signal</button>
+            </div>
+          </div>
+
+          <div id="active-signals-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: NEWS -->
+      <section id="tab-news" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Fundamental &amp; High-Impact News Guard</h2>
+              <p class="muted" id="news-status">Add your Finnhub API key under API Keys to load live market headlines &amp; high-impact events.</p>
+            </div>
+            <button class="btn btn-cyan btn-sm" id="refresh-news-btn" type="button">Refresh Live</button>
+          </div>
+          <div id="news-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: RISK CALC -->
+      <section id="tab-calc" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Smart Risk &amp; Position Size Calculator</h2>
+            <span class="pill pill-gold">4% Prop Guardrail</span>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="calc-balance">Account Balance (USD)</label>
+              <input id="calc-balance" type="number" min="1" step="10" value="10000" />
+            </div>
+            <div>
+              <label for="calc-risk">Risk Per Trade (%)</label>
+              <input id="calc-risk" type="number" min="0.1" max="100" step="0.1" value="1.0" />
+            </div>
+            <div>
+              <label for="calc-pair">Currency Pair</label>
+              <select id="calc-pair">
+                <option value="XAUUSD">XAUUSD ($10.00 / pip / std lot)</option>
+                <option value="EURUSD">EURUSD ($10.00 / pip / std lot)</option>
+                <option value="GBPUSD">GBPUSD ($10.00 / pip / std lot)</option>
+                <option value="USDJPY">USDJPY ($6.80 / pip / std lot)</option>
+                <option value="GBPJPY">GBPJPY ($6.80 / pip / std lot)</option>
+                <option value="US30">US30 ($1.00 / pt / std lot)</option>
+                <option value="NAS100">NAS100 ($1.00 / pt / std lot)</option>
+              </select>
+            </div>
+            <div>
+              <label for="calc-sl">Stop Loss (Pips / Points)</label>
+              <input id="calc-sl" type="number" min="1" step="0.5" value="25" />
+            </div>
+            <div>
+              <label for="calc-tp1">TP1 Distance (Pips / Points)</label>
+              <input id="calc-tp1" type="number" min="0" step="0.5" value="50" />
+            </div>
+            <div>
+              <label for="calc-tp2">TP2 Distance (Pips / Points)</label>
+              <input id="calc-tp2" type="number" min="0" step="0.5" value="75" />
+            </div>
+          </div>
+          <div class="chip-scroll" style="margin-top: 10px;">
+            <button class="chip risk-preset" data-risk="0.5" type="button">0.5% Risk</button>
+            <button class="chip risk-preset active" data-risk="1.0" type="button">1.0% Risk</button>
+            <button class="chip risk-preset" data-risk="2.0" type="button">2.0% Risk</button>
+            <button class="chip risk-preset" data-risk="5.0" type="button">5.0% Risk</button>
+          </div>
+          <div id="prop-guard" class="banner banner-red hidden" style="margin-top: 10px;">
+            <strong>Prop-Firm Daily Drawdown Guardrail:</strong> Risk exceeds the 4.0% max daily loss limit.
+          </div>
+          <div class="grid-3" id="calc-outputs" style="margin-top: 12px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: JOURNAL & TRADE HISTORY -->
+      <section id="tab-journal" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Performance Analytics</h2>
+            <button class="btn btn-green btn-sm" id="export-csv-btn" type="button">Export CSV</button>
+          </div>
+          <div class="grid-2" id="journal-stats"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="trade-history-heading">Trade History (0)</h2>
+              <p class="muted" id="trade-history-sub">Closed Signals • Win 0 / Loss 0 / Breakeven 0</p>
+            </div>
+          </div>
+          <div class="chip-scroll" id="history-filters"></div>
+          <div id="trade-history-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title" id="journal-heading">AI Trade Journal (0)</h2>
+          </div>
+          <div id="journal-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="disclaimer">
+      Disclaimer: AI-generated analysis is for educational and informational purposes only and does not constitute financial advice. Trading forex and CFDs carries a high level of risk.
+    </footer>
+  </div>
+
+  <!-- MOBILE STICKY BOTTOM NAV -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <button class="nav-btn active" data-tab="analyze" type="button">Analyze</button>
+    <button class="nav-btn" data-tab="scanner" type="button">Scanner</button>
+    <button class="nav-btn" data-tab="news" type="button">News</button>
+    <button class="nav-btn" data-tab="calc" type="button">Risk Calc</button>
+    <button class="nav-btn" data-tab="journal" type="button">Journal</button>
+  </nav>
+
+  <script src="https://s3.tradingview.com/tv.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

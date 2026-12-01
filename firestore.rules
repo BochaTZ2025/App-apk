@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email.lower() == 'boazchapile2004@gmail.com')
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.tier in ['FREE', 'VIP'] &&
+             data.dailyAnalysisCount is int && data.dailyAnalysisCount >= 0 && data.dailyAnalysisCount <= 1000 &&
+             data.lastAnalysisDate is string && data.lastAnalysisDate.size() <= 16 &&
+             data.trialActivated is bool &&
+             (!('redeemedPromoCode' in data) || (data.redeemedPromoCode is string && data.redeemedPromoCode.size() >= 3 && data.redeemedPromoCode.size() <= 32)) &&
+             data.notificationsEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidJournalEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.pair is string && data.pair.size() >= 2 && data.pair.size() <= 20 &&
+             data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 10 &&
+             data.bias in ['BULLISH', 'BEARISH', 'CONSOLIDATION'] &&
+             data.confidence is int && data.confidence >= 0 && data.confidence <= 100 &&
+             data.entryZone is string && data.entryZone.size() >= 1 && data.entryZone.size() <= 60 &&
+             data.stopLoss is string && data.stopLoss.size() >= 1 && data.stopLoss.size() <= 60 &&
+             data.tp1 is string && data.tp1.size() >= 1 && data.tp1.size() <= 60 &&
+             data.tp2 is string && data.tp2.size() >= 1 && data.tp2.size() <= 60 &&
+             data.riskReward is string && data.riskReward.size() >= 1 && data.riskReward.size() <= 24 &&
+             data.slPips is number && data.slPips > 0 && data.slPips <= 100000 &&
+             data.reasoning is list && data.reasoning.size() <= 12 &&
+             (data.reasoning.size() == 0 || data.reasoning[0] is string) &&
+             data.invalidation is string && data.invalidation.size() >= 1 && data.invalidation.size() <= 300 &&
+             data.status in ['PENDING', 'WIN', 'LOSS', 'BREAKEVEN'] &&
+             data.session in ['ASIAN', 'LONDON', 'NEW_YORK', 'OVERLAP'] &&
+             data.rMultipleResult is number && data.rMultipleResult >= -20.0 && data.rMultipleResult <= 100.0 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEntryAlert(data) {
+      return data.audience == 'ALL_USERS' &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 60 &&
+             data.pair is string && data.pair.size() >= 2 && data.pair.size() <= 20 &&
+             data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 10 &&
+             data.bias in ['BULLISH', 'BEARISH'] &&
+             data.confidence is int && data.confidence >= 50 && data.confidence <= 100 &&
+             data.entryZone is string && data.entryZone.size() >= 1 && data.entryZone.size() <= 60 &&
+             data.stopLoss is string && data.stopLoss.size() >= 1 && data.stopLoss.size() <= 60 &&
+             data.tp1 is string && data.tp1.size() >= 1 && data.tp1.size() <= 60 &&
+             data.tp2 is string && data.tp2.size() >= 1 && data.tp2.size() <= 60 &&
+             data.riskReward is string && data.riskReward.size() >= 1 && data.riskReward.size() <= 24 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.source in ['AI_VISION', 'LIVE_SCANNER', 'ADMIN_BROADCAST'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPromoCode(data) {
+      return data.code is string && data.code.size() >= 3 && data.code.size() <= 32 &&
+             data.code.matches('^[A-Z0-9_\\-]+$') &&
+             data.active is bool &&
+             data.description is string && data.description.size() <= 120 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /promo_codes/{codeId} {
+      allow get: if isSignedIn() && isValidId(codeId);
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isAdmin() && isValidId(codeId) &&
+                       incoming().code == codeId &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['code', 'active', 'description', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'active', 'description', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidPromoCode(incoming());
+      allow update: if isSignedIn() && isAdmin() && isValidId(codeId) &&
+                       isValidPromoCode(incoming()) &&
+                       incoming().code == existing().code &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['active', 'description', 'updatedAt']);
+      allow delete: if isSignedIn() && isAdmin() && isValidId(codeId);
+    }
+
+    match /entry_alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && existing().audience == 'ALL_USERS';
+      allow list: if isSignedIn() && resource.data.audience == 'ALL_USERS';
+      allow create: if isSignedIn() && isValidId(alertId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().audience == 'ALL_USERS' &&
+                       (incoming().source != 'ADMIN_BROADCAST' || isAdmin()) &&
+                       incoming().keys().hasAll(['audience', 'createdByUid', 'createdByName', 'pair', 'timeframe', 'bias', 'confidence', 'entryZone', 'stopLoss', 'tp1', 'tp2', 'riskReward', 'summary', 'source', 'createdAt']) &&
+                       incoming().keys().hasOnly(['audience', 'createdByUid', 'createdByName', 'pair', 'timeframe', 'bias', 'confidence', 'entryZone', 'stopLoss', 'tp1', 'tp2', 'riskReward', 'summary', 'source', 'createdAt']) &&
+                       isValidEntryAlert(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(alertId) && (existing().createdByUid == request.auth.uid || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().tier == 'FREE' &&
+                       incoming().trialActivated == false &&
+                       incoming().dailyAnalysisCount == 0 &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'tier', 'dailyAnalysisCount', 'lastAnalysisDate', 'trialActivated', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'tier', 'dailyAnalysisCount', 'lastAnalysisDate', 'trialActivated', 'redeemedPromoCode', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'dailyAnalysisCount', 'lastAnalysisDate', 'notificationsEnabled', 'updatedAt'])) ||
+                         (request.auth.uid == userId && (
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'dailyAnalysisCount', 'lastAnalysisDate', 'notificationsEnabled', 'updatedAt']) &&
+                            incoming().tier == existing().tier &&
+                            incoming().trialActivated == existing().trialActivated) ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'trialActivated', 'updatedAt']) &&
+                            existing().trialActivated == false &&
+                            incoming().trialActivated == true &&
+                            incoming().tier == 'VIP') ||
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'redeemedPromoCode', 'updatedAt']) &&
+                            incoming().tier == 'VIP' &&
+                            incoming().redeemedPromoCode is string &&
+                            exists(/databases/$(database)/documents/promo_codes/$(incoming().redeemedPromoCode)) &&
+                            get(/databases/$(database)/documents/promo_codes/$(incoming().redeemedPromoCode)).data.active == true)
+                         ))
+                       );
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+
+      match /journal_entries/{entryId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(entryId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && request.auth.uid == userId && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll(['userId', 'pair', 'timeframe', 'bias', 'confidence', 'entryZone', 'stopLoss', 'tp1', 'tp2', 'riskReward', 'slPips', 'reasoning', 'invalidation', 'status', 'session', 'rMultipleResult', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'pair', 'timeframe', 'bias', 'confidence', 'entryZone', 'stopLoss', 'tp1', 'tp2', 'riskReward', 'slPips', 'reasoning', 'invalidation', 'status', 'session', 'rMultipleResult', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidJournalEntry(incoming());
+        allow update: if isSignedIn() && request.auth.uid == userId && isValidId(entryId) &&
+                         isValidJournalEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rMultipleResult', 'notes', 'updatedAt']);
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(entryId);
+      }
+    }
+  }
+}
